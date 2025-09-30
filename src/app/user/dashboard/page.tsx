@@ -1,33 +1,47 @@
-// app/(user)/dashboard/page.tsx
-import { redirect } from "next/navigation";
 import { parse } from "cookie"; // npm install cookie
-import { authAdmin } from "@/app/lib/firebaseAdmin"; 
-export async function getServerSideProps({ req }) {
+import { adminAuth } from "@/app/lib/firebaseAdmin"; // Import adminAuth correctly
+import { redirect } from "next/navigation";
+
+// Define an async function to fetch the user data
+async function fetchUserData(req) {
   const cookies = parse(req.headers.cookie || "");
   const token = cookies.token;
 
   if (!token) {
-    return { redirect: { destination: "/login", permanent: false } };
+    // Redirect if no token is found
+    return { redirect: "/login" };
   }
 
   try {
-    const decodedToken = await authAdmin.verifyIdToken(token); // Verify the token
-    const userRole = decodedToken.role; // Assuming the role is set as a custom claim
+    // Verify the Firebase token
+    const decodedToken = await adminAuth.verifyIdToken(token);
+    const userRole = decodedToken.role; // Assuming role is set in token
 
-    // Check if the user has the required role (e.g., landlord)
+    // Check if the user has the correct role (landlord in this case)
     if (userRole !== "landlord") {
-      return { redirect: { destination: "/", permanent: false } };
+      return { redirect: "/" }; // Redirect to home page if the role doesn't match
     }
 
-    // If authenticated and authorized, proceed with the page rendering
-    return { props: { user: decodedToken } };
+    // Return user data if role matches
+    return { user: decodedToken };
 
   } catch (err) {
-    return { redirect: { destination: "/login", permanent: false } };
+    // Handle any errors (invalid token, etc.)
+    return { redirect: "/login" };
   }
 }
 
-export default function DashboardPage({ user }) {
+// Main dashboard page component
+export default async function DashboardPage({ req }) {
+  // Fetch user data (this should be an async function call)
+  const { user, redirect } = await fetchUserData(req);
+
+  // If there's a redirect, perform the redirect action
+  if (redirect) {
+    return redirect(redirect); // This will redirect the user to login or home page
+  }
+
+  // Render the dashboard page with user data
   return (
     <div>
       <h1>Welcome to your Dashboard, {user?.email}</h1>
